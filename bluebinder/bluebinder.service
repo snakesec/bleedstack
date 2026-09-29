@@ -1,0 +1,29 @@
+[Unit]
+Description=Simple proxy for using android binder based bluetooth through vhci.
+After=droid-hal-init.service
+Before=bluetooth.service
+
+[Service]
+Type=notify
+EnvironmentFile=-/var/lib/environment/bluebinder/*.conf
+ExecStartPre=/usr/bin/droid/bluebinder_wait.sh
+ExecStart=/usr/sbin/bluebinder
+ExecStartPost=/usr/bin/droid/bluebinder_post.sh
+Restart=always
+TimeoutStartSec=60
+# Sandboxing
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+DeviceAllow=/dev/binder rw
+DeviceAllow=/dev/hwbinder rw
+DeviceAllow=/dev/vhci rw
+DeviceAllow=/dev/rfkill r
+DevicePolicy=strict
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_BLUETOOTH
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=graphical.target
+
