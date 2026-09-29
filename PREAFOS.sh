@@ -24,15 +24,26 @@ else
   apt install --no-install-recommends -y libglib2.0-dev
 fi
 
-check_package_installed_apt "libglibutil-dev"
+check_package_installed_apt "libbluetooth-dev"
 
 if [ $? -eq 1 ]
 then
   # Result is OK! Just continue...
-  echo "libglibutil-dev already installed... PASS!"
+  echo "libbluetooth-dev already installed... PASS!"
 else
   apt update
-  apt install --no-install-recommends -y libglibutil-dev
+  apt install --no-install-recommends -y libbluetooth-dev
+fi
+
+check_package_installed_apt "bluez"
+
+if [ $? -eq 1 ]
+then
+  # Result is OK! Just continue...
+  echo "bluez already installed... PASS!"
+else
+  apt update
+  apt install --no-install-recommends -y bluez bluez-tools bluez-test-tools bluez-test-scripts
 fi
 
 check_package_installed_apt "flex"
