@@ -70,7 +70,7 @@ fi
 
 cd ../bluebinder
 
-make build
+make USE_SYSTEMD=0 build
 
 if [ $? -eq 0 ]
 then
