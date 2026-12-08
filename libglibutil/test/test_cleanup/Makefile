@@ -1,5 +1,5 @@
 # -*- Mode: makefile-gmake -*-
 
-EXE = unit_cleanup
+EXE = test_cleanup
 
 include ../common/Makefile

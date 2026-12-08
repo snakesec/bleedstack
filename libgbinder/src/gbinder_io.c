@@ -46,6 +46,7 @@
 #include <gutil_macros.h>
 
 #include <errno.h>
+#include <string.h>
 
 /*
  * This file is included from gbinder_io_32.c and gbinder_io_64.c to
@@ -445,9 +446,23 @@ GBINDER_IO_FN(decode_transaction_data)(
     tx->euid = tr->sender_euid;
     tx->target = (void*)(uintptr_t)tr->target.ptr;
     tx->data = (void*)(uintptr_t)tr->data.ptr.buffer;
+
+    /*
+     * The kernel passes the sender's flags through, a oneway transaction
+     * may have TF_STATUS_CODE set too. It must not be replied to.
+     */
+    if (tr->flags & TF_ONE_WAY) {
+        tx->flags |= GBINDER_TX_FLAG_ONEWAY;
+    }
     if (tr->flags & TF_STATUS_CODE) {
-        GASSERT(tr->data_size == 4);
-        tx->status = *((gint32*)tx->data);
+        /* The size comes from the other side, don't trust it */
+        if (tx->data && tr->data_size >= sizeof(gint32)) {
+            memcpy(&tx->status, tx->data, sizeof(gint32));
+        } else {
+            GWARN("Invalid status code transaction size %u",
+                (guint)tr->data_size);
+            tx->status = GBINDER_STATUS_FAILED;
+        }
         tx->size = 0;
     } else {
         guint objcount = tr->offsets_size/sizeof(binder_size_t);
@@ -455,9 +470,6 @@ GBINDER_IO_FN(decode_transaction_data)(
 
         tx->status = GBINDER_STATUS_OK;
         tx->size = tr->data_size;
-        if (tr->flags & TF_ONE_WAY) {
-            tx->flags |= GBINDER_TX_FLAG_ONEWAY;
-        }
 
         if (objcount > 0) {
             binder_size_t min_offset = 0;
@@ -528,6 +540,18 @@ GBINDER_IO_FN(decode_binder_handle)(
         return sizeof(*obj) + protocol->flat_binder_object_extra;
     }
     return 0;
+}
+
+static
+void*
+GBINDER_IO_FN(decode_binder_local)(
+    const void* data)
+{
+    const struct flat_binder_object* obj = data;
+
+    /* Caller guarantees that data points to an object */
+    return (obj->hdr.type == BINDER_TYPE_BINDER) ?
+        (void*)(uintptr_t)obj->binder : NULL;
 }
 
 static
@@ -667,7 +691,10 @@ const GBinderIo GBINDER_IO_PREFIX = {
         .finished = BR_FINISHED,
         .dead_binder = BR_DEAD_BINDER,
         .clear_death_notification_done = BR_CLEAR_DEATH_NOTIFICATION_DONE,
-        .failed_reply = BR_FAILED_REPLY
+        .failed_reply = BR_FAILED_REPLY,
+        .frozen_reply = BR_FROZEN_REPLY,
+        .oneway_spam_suspect = BR_ONEWAY_SPAM_SUSPECT,
+        .transaction_pending_frozen = BR_TRANSACTION_PENDING_FROZEN
     },
 
     .object_size = GBINDER_IO_FN(object_size),
@@ -694,6 +721,7 @@ const GBinderIo GBINDER_IO_PREFIX = {
     .decode_cookie = GBINDER_IO_FN(decode_cookie),
     .decode_ptr_cookie = GBINDER_IO_FN(decode_ptr_cookie),
     .decode_binder_handle = GBINDER_IO_FN(decode_binder_handle),
+    .decode_binder_local = GBINDER_IO_FN(decode_binder_local),
     .decode_binder_object = GBINDER_IO_FN(decode_binder_object),
     .decode_buffer_object = GBINDER_IO_FN(decode_buffer_object),
     .decode_fd_object = GBINDER_IO_FN(decode_fd_object),

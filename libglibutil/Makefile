@@ -1,7 +1,7 @@
 # -*- Mode: makefile-gmake -*-
 
 .PHONY: clean all debug release coverage pkgconfig install install-dev test
-.PHONY: print_debug_lib print_release_lib print_coverage_lib
+
 #
 # Required packages
 #
@@ -29,8 +29,9 @@ COVERAGE_BUILD_DIR = $(BUILD_DIR)/coverage
 # Library version
 #
 
-VERSION_FILE = $(INCLUDE_DIR)/gutil_version.h
-get_version = $(shell grep -E '^ *\#define +GUTIL_VERSION_$1 +[0-9]+$$' $(VERSION_FILE) | sed 's/  */ /g' | cut -d ' ' -f 3)
+HASH := \#
+VERSION_FILE := $(INCLUDE_DIR)/gutil_version.h
+get_version = $(shell grep -E '^ *$(HASH)define +GUTIL_VERSION_$1 +[0-9]+$$' $(VERSION_FILE) | sed 's/  */ /g' | cut -d ' ' -f 3)
 
 VERSION_MAJOR := $(call get_version,MAJOR)
 VERSION_MINOR := $(call get_version,MINOR)
@@ -57,6 +58,7 @@ STATIC_LIB = $(LIB_NAME).a
 #
 
 SRC = \
+  gutil_cleanup.c \
   gutil_datapack.c \
   gutil_history.c \
   gutil_idlepool.c \
@@ -146,15 +148,6 @@ release: $(RELEASE_STATIC_LIB) $(RELEASE_DEV_LINK)
 coverage: $(COVERAGE_STATIC_LIB)
 
 pkgconfig: $(PKGCONFIG)
-
-print_debug_lib:
-	@echo $(DEBUG_STATIC_LIB)
-
-print_release_lib:
-	@echo $(RELEASE_STATIC_LIB)
-
-print_coverage_lib:
-	@echo $(COVERAGE_STATIC_LIB)
 
 clean:
 	$(MAKE) -C test clean

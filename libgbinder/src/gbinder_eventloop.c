@@ -1,8 +1,7 @@
 /*
+ * Copyright (C) 2026 Jolla Mobile Ltd
  * Copyright (C) 2020-2021 Jolla Ltd.
  * Copyright (C) 2020-2021 Slava Monich <slava.monich@jolla.com>
- *
- * You may use this file under the terms of BSD license as follows:
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -44,6 +43,9 @@ typedef struct gbinder_idle_callback_data {
 #define GBINDER_DEFAULT_EVENTLOOP (&gbinder_eventloop_glib)
 
 static const GBinderEventLoopIntegration gbinder_eventloop_glib;
+
+/* Silence -Wcast-function-type */
+#define FUN_CAST(type,ptr) ((type)(void(*)(void))(ptr))
 
 /*==========================================================================*
  * GLib event loop integration
@@ -149,7 +151,8 @@ gbinder_eventloop_glib_callback_dispatch(
     GSourceFunc callback,
     gpointer user_data)
 {
-    ((GBinderEventLoopCallbackFunc)callback)(user_data);
+    /* Cast back to what gbinder_eventloop_glib_callback_new() was given */
+    FUN_CAST(GBinderEventLoopCallbackFunc,callback)(user_data);
     return G_SOURCE_REMOVE;
 }
 
@@ -170,7 +173,9 @@ gbinder_eventloop_glib_callback_new(
         g_source_new(&callback_funcs, sizeof(GBinderEventLoopCallbackGLib));
 
     impl->callback.eventloop = &gbinder_eventloop_glib;
-    g_source_set_callback(&impl->source, (GSourceFunc) func, data, finalize);
+    /* Only ever called by gbinder_eventloop_glib_callback_dispatch() */
+    g_source_set_callback(&impl->source, FUN_CAST(GSourceFunc,func),
+        data, finalize);
     return &impl->callback;
 }
 
@@ -195,10 +200,12 @@ void
 gbinder_eventloop_glib_callback_schedule(
     GBinderEventLoopCallback* cb)
 {
-    static GMainContext* context = NULL;
-
-    if (!context) context = g_main_context_default();
-    g_source_attach(gbinder_eventloop_glib_callback_source(cb), context);
+    /*
+     * This gets called from looper and tx_pool threads too. Caching
+     * g_main_context_default() in an unprotected static was a data race,
+     * and NULL means the default context anyway.
+     */
+    g_source_attach(gbinder_eventloop_glib_callback_source(cb), NULL);
 }
 
 static

@@ -123,6 +123,9 @@ struct gbinder_io {
         guint dead_binder;
         guint clear_death_notification_done;
         guint failed_reply;
+        guint frozen_reply;
+        guint oneway_spam_suspect;
+        guint transaction_pending_frozen;
     } br;
 
     /* Size of the object and its extra data */
@@ -193,6 +196,7 @@ struct gbinder_io {
     guint (*decode_cookie)(const void* data, guint64* cookie);
     guint (*decode_binder_handle)(const void* obj, guint32* handle,
         const GBinderRpcProtocol* protocol);
+    void* (*decode_binder_local)(const void* obj);
     guint (*decode_binder_object)(const void* data, gsize size,
         GBinderObjectRegistry* reg, GBinderRemoteObject** obj,
         const GBinderRpcProtocol* protocol);

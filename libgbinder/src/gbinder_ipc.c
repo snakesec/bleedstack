@@ -1,8 +1,7 @@
 /*
+ * Copyright (C) 2026 Jolla Mobile Ltd
  * Copyright (C) 2018-2026 Slava Monich <slava@monich.com>
  * Copyright (C) 2018-2022 Jolla Ltd.
- *
- * You may use this file under the terms of BSD license as follows:
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -437,8 +436,17 @@ void
 gbinder_ipc_looper_free(
     GBinderIpcLooper* looper)
 {
-    if (!looper->joined && looper->thread != pthread_self()) {
-        pthread_join(looper->thread, NULL);
+    if (!looper->joined) {
+        if (looper->thread != pthread_self()) {
+            pthread_join(looper->thread, NULL);
+        } else {
+            /*
+             * The last reference is being released by the looper thread
+             * itself (spontaneous exit). Nobody is going to join it, and
+             * an unjoined joinable thread never releases its stack.
+             */
+            pthread_detach(looper->thread);
+        }
     }
     close(looper->pipefd[0]);
     close(looper->pipefd[1]);
@@ -1461,7 +1469,8 @@ gbinder_ipc_object_registry_get_remote(
 
 static
 gulong
-gbinder_ipc_tx_new_id()
+gbinder_ipc_tx_new_id(
+    void)
 {
     static gint gbinder_ipc_next_id = 1;
     gulong id = (guint)g_atomic_int_add(&gbinder_ipc_next_id, 1);
@@ -1510,7 +1519,7 @@ gbinder_ipc_tx_done(
     GBinderIpcTxPriv* tx = data;
     GBinderIpcTx* pub = &tx->pub;
 
-    if (!pub->cancelled) {
+    if (!g_atomic_int_get(&pub->cancelled)) {
         tx->fn_done(tx);
     }
 }
@@ -1711,7 +1720,8 @@ gbinder_ipc_tx_proc(
 {
     GBinderIpcTxPriv* tx = data;
 
-    if (!tx->pub.cancelled) {
+    /* Set by gbinder_ipc_cancel() on the main thread */
+    if (!g_atomic_int_get(&tx->pub.cancelled)) {
         tx->fn_exec(tx);
     } else {
         GVERBOSE_("not executing transaction %lu (cancelled)", tx->pub.id);
@@ -2016,16 +2026,32 @@ gbinder_ipc_cancel(
 {
     if (G_LIKELY(self) && G_LIKELY(id)) {
         gconstpointer key = GINT_TO_POINTER(id);
-        GBinderIpcPriv* priv = self->priv;
-        GBinderIpcTx* tx = g_hash_table_lookup(priv->tx_table, key);
+        GBinderIpcTx* tx = g_hash_table_lookup(self->priv->tx_table, key);
 
         if (tx) {
-            tx->cancelled = TRUE;
+            /* Read by gbinder_ipc_tx_proc() on a tx_pool thread */
+            g_atomic_int_set(&tx->cancelled, TRUE);
             GVERBOSE_("%lu", id);
         } else {
             GWARN("Invalid transaction id %lu", id);
         }
     }
+}
+
+gpointer
+gbinder_ipc_get_tx_user_data(
+    GBinderIpc* self,
+    gulong id)
+{
+    if (G_LIKELY(self) && G_LIKELY(id)) {
+        gconstpointer key = GINT_TO_POINTER(id);
+        GBinderIpcTx* tx = g_hash_table_lookup(self->priv->tx_table, key);
+
+        if (tx) {
+            return tx->user_data;
+        }
+    }
+    return NULL;
 }
 
 gboolean
@@ -2167,7 +2193,8 @@ gbinder_ipc_class_init(
 
 /* Runs at exit */
 void
-gbinder_ipc_exit()
+gbinder_ipc_exit(
+    void)
 {
     GHashTableIter it;
     gpointer key, value;

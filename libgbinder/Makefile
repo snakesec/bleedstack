@@ -6,7 +6,6 @@
 
 .PHONY: clean all debug release test
 .PHONY: print_debug_so print_release_so
-.PHONY: print_debug_lib print_release_lib print_coverage_lib
 .PHONY: print_debug_link print_release_link
 .PHONY: print_debug_path print_release_path
 
@@ -14,12 +13,12 @@
 # Library version
 #
 
-VERSION_MAJOR = 1
-VERSION_MINOR = 1
-VERSION_RELEASE = 52
+VERSION_MAJOR := 1
+VERSION_MINOR := 1
+VERSION_RELEASE := 56
 
 # Version for pkg-config
-PCVERSION = $(VERSION_MAJOR).$(VERSION_MINOR).$(VERSION_RELEASE)
+PCVERSION := $(VERSION_MAJOR).$(VERSION_MINOR).$(VERSION_RELEASE)
 
 #
 # Default target
@@ -77,7 +76,6 @@ LIB = $(LIB_NAME).a
 SRC = \
   gbinder_bridge.c \
   gbinder_buffer.c \
-  gbinder_cleanup.c \
   gbinder_client.c \
   gbinder_config.c \
   gbinder_driver.c \
@@ -130,8 +128,10 @@ COVERAGE_BUILD_DIR = $(BUILD_DIR)/coverage
 PKG_CONFIG ?= pkg-config
 CC ?= $(CROSS_COMPILE)gcc
 STRIP ?= strip
+RANLIB ?= $(CROSS_COMPILE)ranlib
 LD = $(CC)
-WARNINGS = -Wall -Wstrict-aliasing -Wunused-result
+WARNINGS = -Wall -Wstrict-aliasing -Wunused-result \
+  -Wcast-function-type -Wimplicit-fallthrough
 DEFINES += -DGLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_32 \
   -DGLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_MAX_ALLOWED
 INCLUDES += -I$(INCLUDE_DIR)
@@ -211,12 +211,6 @@ print_debug_so:
 print_release_so:
 	@echo $(RELEASE_SO)
 
-print_debug_lib:
-	@echo $(DEBUG_LIB)
-
-print_release_lib:
-	@echo $(RELEASE_LIB)
-
 print_coverage_lib:
 	@echo $(COVERAGE_LIB)
 
@@ -279,11 +273,11 @@ endif
 
 $(DEBUG_LIB): $(DEBUG_OBJS)
 	$(AR) rc $@ $?
-	ranlib $@
+	$(RANLIB) $@
 
 $(RELEASE_LIB): $(RELEASE_OBJS)
 	$(AR) rc $@ $?
-	ranlib $@
+	$(RANLIB) $@
 
 $(DEBUG_LINK):
 	ln -sf $(LIB_SO) $@
@@ -299,7 +293,7 @@ $(RELEASE_DEV_LINK):
 
 $(COVERAGE_LIB): $(COVERAGE_OBJS)
 	$(AR) rc $@ $?
-	ranlib $@
+	$(RANLIB) $@
 
 #
 # LIBDIR usually gets substituted with arch specific dir.
