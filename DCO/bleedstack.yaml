@@ -1,0 +1,7 @@
+name: BLEedSTACK
+description: ANDRAX-NG Android Bluetooth Overlay
+categories:
+- System
+- Wireless Hacking
+icon: bleedstack.webp
+command: "sudo bluebinder"
