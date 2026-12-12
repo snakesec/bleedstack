@@ -10,7 +10,7 @@ is_android_host() {
     return 1
 }
 
-if is_android_host
+if ! is_android_host
 then
   # This is only for Android
   echo "This package is for ANDROID ONLY!!!"
