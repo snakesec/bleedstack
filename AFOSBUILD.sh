@@ -1,3 +1,23 @@
+is_android_host() {
+    if grep -q 'androidboot' /proc/cmdline /proc/bootconfig 2>/dev/null; then
+        return 0
+    fi
+
+    if [ -e /dev/binder ] || [ -e /dev/hwbinder ]; then
+        return 0
+    fi
+
+    return 1
+}
+
+if is_android_host
+then
+  # This is only for Android
+  echo "This package is for ANDROID ONLY!!!"
+  exit 1
+fi
+
+
 cd libglibutil
 
 make
